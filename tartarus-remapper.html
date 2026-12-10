@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tartarus v2 remapper</title>
+<style>
+:root{--paper:#e6e9ed;--ink:#1c232b;--mute:#667381;--card:#f7f8fa;--line:#d3d9df;--mint:#3ddbb4;--sun:#ffc43d;--warn:#c8402c;--ok:#0d8a69}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.5 ui-rounded,"SF Pro Rounded","Avenir Next Rounded","Avenir Next",system-ui,sans-serif;
+background:radial-gradient(1100px 600px at 12% -10%,#f5f7f9 0,transparent 60%),radial-gradient(900px 600px at 100% 100%,#d9e0e7 0,transparent 55%),var(--paper)}
+header{padding:34px 40px 4px}
+h1{margin:0;font-size:40px;line-height:1.05;font-weight:650;letter-spacing:-.8px}
+header p{margin:8px 0 0;color:var(--mute);max-width:52ch}
+main{display:grid;grid-template-columns:minmax(340px,660px) minmax(340px,1fr);gap:36px;padding:22px 40px 48px;align-items:start}
+@media(max-width:920px){main{grid-template-columns:1fr;padding:18px 18px 40px}header{padding:24px 18px 0}}
+.stage svg{width:100%;height:auto;max-height:92vh;display:block;filter:drop-shadow(0 22px 26px rgba(24,34,46,.30))}
+.card{background:var(--card);border-radius:20px;padding:22px 24px;box-shadow:0 1px 2px rgba(20,30,40,.06),0 16px 36px rgba(20,30,40,.08)}
+.card+.card{margin-top:18px}
+h2{margin:0 0 8px;font-size:22px;font-weight:650;letter-spacing:-.3px}
+.btn .face{fill:url(#cap);stroke:rgba(255,255,255,.1);stroke-width:1;cursor:pointer}
+.btn .side{fill:#11161b}
+.btn text{pointer-events:none;text-anchor:middle;font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.btn .t{font-size:10px;fill:#93a0ae;letter-spacing:.3px}
+.btn .v{font-size:15px;font-weight:600;fill:#eef3f7}
+.btn.small .v{font-size:11px}
+.btn .dot{fill:var(--mint);opacity:0}
+.btn:hover .face{fill:#505e6c}
+.btn.mapped .dot{opacity:1}.btn.mapped .v{fill:var(--mint)}
+.btn.dup .face{stroke:#ff8a75;stroke-width:2;stroke-dasharray:4 3}
+.btn.sel .face{fill:var(--sun);stroke:#fff3c9}
+.btn.sel .t{fill:#6b5200}.btn.sel .v{fill:#1d1700}.btn.sel .dot{fill:#1d1700}
+.btn.locked{opacity:.4}
+@media(prefers-reduced-motion:no-preference){.btn .cap{transition:transform .08s}.btn:hover .cap{transform:translateY(-1px)}.btn:active .cap{transform:translateY(2px)}}
+#count{margin:14px 6px 0;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0;align-items:center}
+button{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 15px;cursor:pointer;box-shadow:0 1px 0 rgba(20,30,40,.05)}
+button:hover{background:#eef2f5}
+#dl{background:var(--ink);border-color:var(--ink);color:#fff}#dl:hover{background:#2e3945}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button.pk{font:600 12.5px ui-monospace,"SF Mono",Menlo,monospace;padding:4px 10px;border-radius:8px;border-bottom-width:3px}
+button.pk.unused{background:#d9f7ee;border-color:#8fe3cb}
+button.pk.cur{background:var(--sun);border-color:#e0a516;color:#1d1700}
+.grp{margin-top:14px;color:var(--mute);font-size:13px}
+.hint{color:var(--mute)}.warn{color:var(--warn)}.good{color:var(--ok)}
+label.mod{display:inline-flex;gap:5px;align-items:center;margin-right:8px}
+input[type=checkbox]{accent-color:var(--ink);width:16px;height:16px}
+textarea{width:100%;min-height:58px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;font:12px ui-monospace,Menlo,monospace;padding:10px}
+pre{max-height:240px;overflow:auto;background:#eaeef2;padding:12px;border-radius:12px;font-size:12px}
+summary{cursor:pointer;color:var(--mute)}
+.pal{max-height:320px;overflow:auto;padding-right:6px}
+code{font:600 12.5px ui-monospace,"SF Mono",Menlo,monospace;background:#e7ebef;padding:2px 8px;border-radius:6px;color:var(--ink)}
+</style>
+</head>
+<body>
+<header><h1>Tartarus v2</h1><p>Remap every key for Karabiner-Elements. Click a key, press what it should become, then export.</p></header>
+<main>
+<section class="stage">
+<svg id="dia" viewBox="0 0 640 490" role="img" aria-label="Razer Tartarus v2 button diagram"></svg>
+<p class="hint" id="count"></p>
+</section>
+<section>
+<div class="card" id="panel"></div>
+<div class="card" style="margin-top:14px">
+<h2>Export</h2>
+<div class="row">
+<button id="dl">Download JSON</button>
+<button id="cp">Copy JSON</button>
+<button id="sv" hidden>Save to Karabiner folder</button>
+<button id="op">Copy “open folder” command</button>
+</div>
+<p id="msg" class="hint"></p>
+<p class="hint">Folder: <code>~/.config/karabiner/assets/complex_modifications/</code><br>
+Then in Karabiner: Complex Modifications, Add predefined rule, enable “Tartarus v2 remap”.</p>
+<details><summary>Preview JSON</summary><pre id="pre"></pre></details>
+</div>
+</section>
+</main>
+<script>
+const VID=5426,PID=555,FILE='tartarus-v2.json',DIR='~/.config/karabiner/assets/complex_modifications/';
+const DEF=['1','2','3','4','5','tab','q','w','e','r','caps_lock','a','s','d','f','left_shift','z','x','c','spacebar'];
+const p2=n=>String(n).padStart(2,'0');
+const KC=[[403,265],[466,245],[535,238],[599,232],[671,228],[411,323],[474,302],[539,292],[606,289],[671,286],[417,388],[482,362],[545,356],[609,349],[672,349],[426,447],[489,426],[551,418],[612,414],[790,630]];
+const B=[];
+DEF.forEach((k,i)=>{const[cx,cy]=KC[i],w=i===19?62:54,h=50;B.push({id:p2(i+1),tag:p2(i+1),x:cx-w/2,y:cy-h/2,w,h,k,rot:i===19?-24:-6})});
+[['U','↑',766,451,'up_arrow'],['D','↓',766,511,'down_arrow'],['L','←',736,481,'left_arrow'],['R','→',796,481,'right_arrow']]
+ .forEach(([id,tag,x,y,k])=>B.push({id,tag,x,y,w:28,h:28,k,small:1}));
+B.push({id:'SB',tag:'btn',x:668,y:381,w:34,h:16,k:'left_option',small:1});
+B.push({id:'WU',tag:'▲',x:663,y:412,w:44,h:26,wheel:1,small:1});
+B.push({id:'WP',tag:'●',x:663,y:440,w:44,h:26,wheel:1,small:1});
+B.push({id:'WD',tag:'▼',x:663,y:468,w:44,h:26,wheel:1,small:1});
+const TT={WU:'Wheel up',WP:'Wheel push',WD:'Wheel down',SB:'Small button above the wheel',U:'D-pad up',D:'D-pad down',L:'D-pad left',R:'D-pad right'};
+const byId=Object.fromEntries(B.map(b=>[b.id,b]));
+const LOCKED=new Set(['WU','WD']);
+const G={'Unused F-keys':['f13','f14','f15','f16','f17','f18','f19','f20'],
+'Function':Array.from({length:12},(_,i)=>'f'+(i+1)),
+'Modifiers':['left_shift','left_control','left_option','left_command','right_shift','right_control','right_option','right_command','caps_lock'],
+'Navigation and editing':['escape','tab','spacebar','return_or_enter','delete_or_backspace','delete_forward','home','end','page_up','page_down','left_arrow','right_arrow','up_arrow','down_arrow'],
+'Letters':'abcdefghijklmnopqrstuvwxyz'.split(''),
+'Digits':'1234567890'.split(''),
+'Symbols':['hyphen','equal_sign','open_bracket','close_bracket','backslash','semicolon','quote','grave_accent_and_tilde','comma','period','slash']};
+const PN={spacebar:'Space',return_or_enter:'Return',delete_or_backspace:'⌫',delete_forward:'⌦',escape:'Esc',left_arrow:'←',right_arrow:'→',up_arrow:'↑',down_arrow:'↓',caps_lock:'Caps',left_shift:'L⇧',right_shift:'R⇧',left_control:'L⌃',right_control:'R⌃',left_option:'L⌥',right_option:'R⌥',left_command:'L⌘',right_command:'R⌘',page_up:'PgUp',page_down:'PgDn',hyphen:'-',equal_sign:'=',open_bracket:'[',close_bracket:']',backslash:'\\',semicolon:';',quote:"'",grave_accent_and_tilde:'`',comma:',',period:'.',slash:'/'};
+const MS={left_command:'⌘',left_shift:'⇧',left_option:'⌥',left_control:'⌃'};
+const MODS=['left_control','left_option','left_shift','left_command'];
+const isMod=k=>/^(left|right)_(shift|control|option|command)$/.test(k);
+const pn=k=>PN[k]||(k.length>1?k[0].toUpperCase()+k.slice(1):k.toUpperCase());
+const show=(k,m=[])=>MODS.filter(x=>m.includes(x)).map(x=>MS[x]).join('')+pn(k);
+const EC={Escape:'escape',Tab:'tab',Space:'spacebar',Enter:'return_or_enter',Backspace:'delete_or_backspace',Delete:'delete_forward',Home:'home',End:'end',PageUp:'page_up',PageDown:'page_down',ArrowLeft:'left_arrow',ArrowRight:'right_arrow',ArrowUp:'up_arrow',ArrowDown:'down_arrow',Minus:'hyphen',Equal:'equal_sign',BracketLeft:'open_bracket',BracketRight:'close_bracket',Backslash:'backslash',Semicolon:'semicolon',Quote:'quote',Backquote:'grave_accent_and_tilde',Comma:'comma',Period:'period',Slash:'slash',CapsLock:'caps_lock'};
+for(let i=0;i<26;i++){const c=String.fromCharCode(97+i);EC['Key'+c.toUpperCase()]=c}
+for(let i=0;i<10;i++)EC['Digit'+i]=String(i);
+for(let i=1;i<=20;i++)EC['F'+i]='f'+i;
+const MC={ShiftLeft:'left_shift',ShiftRight:'right_shift',ControlLeft:'left_control',ControlRight:'right_control',AltLeft:'left_option',AltRight:'right_option',MetaLeft:'left_command',MetaRight:'right_command'};
+
+let S={map:{},wf:{WP:'{"pointing_button":"button3"}'},sel:null};
+try{const r=localStorage.getItem('tartarus-v2');if(r)S=Object.assign(S,JSON.parse(r));S.sel=null}catch(e){}
+LOCKED.forEach(i=>delete S.map[i]);
+const save=()=>{try{localStorage.setItem('tartarus-v2',JSON.stringify({map:S.map,wf:S.wf}))}catch(e){}};
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const sig=m=>m.k+'|'+[...m.m].sort().join();
+
+function setMap(id,k,m){
+ const b=byId[id];
+ if(b.k&&k===b.k&&!m.length)delete S.map[id];else S.map[id]={k,m:isMod(k)?[]:m};
+ save();render()}
+
+function drawDia(){
+ const s=$('dia');s.setAttribute('viewBox','330 160 540 715');
+ const P=(d,f)=>`<path d="${d}" fill="${f}" stroke="rgba(255,255,255,.08)" stroke-width="2" stroke-linejoin="round"/>`;
+ s.innerHTML=`<defs><linearGradient id="deck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b343e"/><stop offset="1" stop-color="#1a2027"/></linearGradient><linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#47535f"/><stop offset="1" stop-color="#333d48"/></linearGradient></defs>`
+ +P('M420 560Q470 496 570 494Q690 494 716 600L722 745Q724 810 640 835Q540 858 440 835Q372 812 374 760Q380 650 420 560Z','#222a32')
+ +P('M385 722Q540 692 706 714L716 762Q700 822 600 838Q480 852 400 822Q372 792 385 722Z','#191f25')
+ +`<rect x="648" y="396" width="96" height="118" rx="26" fill="#1c232a"/>`
+ +`<rect x="726" y="286" width="104" height="272" rx="38" transform="rotate(-6 778 422)" fill="url(#deck)" stroke="rgba(255,255,255,.08)" stroke-width="2"/>`
+ +P('M352 206L716 177Q725 176 725 186L726 395L702 472L656 482L416 494Q403 494 401 482L345 220Q343 208 352 206Z','url(#deck)')
+ +`<rect x="656" y="405" width="58" height="98" rx="26" fill="#10151a" stroke="rgba(255,255,255,.14)" stroke-width="1.5"/>`
+ +`<circle cx="780" cy="495" r="48" fill="rgba(0,0,0,.38)" stroke="rgba(255,255,255,.1)" stroke-width="1.5"/><circle cx="780" cy="495" r="12" fill="rgba(255,255,255,.07)"/>`
+ +`<circle cx="783" cy="372" r="3" fill="#ff9a4d"/><circle cx="781" cy="396" r="3" fill="#43e08a"/><circle cx="780" cy="419" r="3" fill="#4aa8ff"/>`;
+ B.forEach(b=>{
+  const g=document.createElementNS(NS,'g');g.dataset.id=b.id;g.setAttribute('class','btn');
+  const tiny=b.h<30,r=tiny?(b.w>b.h?10:9):9,cx=b.x+b.w/2,cy=b.y+b.h/2,at=`x="${b.x}" width="${b.w}" height="${b.h}" rx="${r}"`;
+  if(b.rot)g.setAttribute('transform',`rotate(${b.rot} ${cx} ${cy})`);
+  g.innerHTML=`<title>${TT[b.id]||'Key '+b.id}</title><rect class="side" y="${b.y+4}" ${at}/><g class="cap"><rect class="face" y="${b.y}" ${at}/><text class="t" x="${cx}" y="${b.y+14}"></text><text class="v" x="${cx}" y="${tiny?cy+4:b.y+b.h-12}"></text><circle class="dot" cx="${b.x+b.w-(tiny?5:9)}" cy="${b.y+(tiny?5:9)}" r="${tiny?2:3}"/></g>`;
+  g.onclick=()=>{S.sel=S.sel===b.id?null:b.id;render()};
+  s.appendChild(g)})}
+
+function render(){
+ const dupes={};Object.entries(S.map).forEach(([id,m])=>(dupes[sig(m)]=dupes[sig(m)]||[]).push(id));
+ const dupIds=new Set(Object.values(dupes).filter(a=>a.length>1).flat());
+ document.querySelectorAll('.btn').forEach(g=>{
+  const b=byId[g.dataset.id],m=S.map[b.id];
+  g.classList.toggle('mapped',!!m);g.classList.toggle('sel',S.sel===b.id);g.classList.toggle('dup',dupIds.has(b.id));g.classList.toggle('small',!!b.small);g.classList.toggle('locked',LOCKED.has(b.id));
+  g.querySelectorAll('text')[0].textContent=b.h<30?'':b.tag;
+  g.querySelectorAll('text')[1].textContent=m?show(m.k,m.m):(b.k?show(b.k):b.tag)});
+ const n=Object.keys(S.map).length;
+ $('count').innerHTML=(n?`${n} remapped (amber outline).`:'No remaps yet.')+(dupIds.size?` <span class="warn">Same target on: ${[...dupIds].join(', ')} (dashed).</span>`:'');
+ panel();exportView()}
+
+function panel(){
+ const P=$('panel'),id=S.sel;
+ if(!id){P.innerHTML='<h2>Pick a button</h2><p class="hint">Click any button on the diagram to remap it. Click it again to finish.</p>';return}
+ const b=byId[id],m=S.map[id],cur=m?m.k:b.k;
+ const name=b.wheel?{WU:'Wheel up',WD:'Wheel down',WP:'Wheel push'}[id]:b.id==='SB'?'Small button':/^\d/.test(id)?'Button '+id:'D-pad '+b.tag;
+ if(LOCKED.has(id)){P.innerHTML=`<h2>${name}</h2><p>Karabiner can’t remap this input. Its Event Viewer shows wheel scrolling, but rules have no way to match it, so the wheel keeps scrolling as normal.</p><div class="row"><button id="dn">Done</button></div>`;$('dn').onclick=()=>{S.sel=null;render()};return}
+ let h=`<h2>${name}</h2><p>Default: <code>${b.k?show(b.k):'see below'}</code> &nbsp; Now: <code>${m?show(m.k,m.m):'default'}</code></p>
+ <p class="hint">Listening: press a key (or Cmd+key, Shift+key…) on your regular keyboard. A modifier on its own binds that modifier.</p>
+ <div class="row"><b>Add modifiers:</b>${MODS.map(x=>`<label class="mod"><input type="checkbox" data-m="${x}" ${m&&m.m.includes(x)?'checked':''} ${!m||isMod(m.k)?'disabled':''}> ${MS[x]}</label>`).join('')}
+ <button id="rs">Reset to default</button><button id="dn">Done</button></div>`;
+ if(b.wheel)h+=`<p class="hint">Wheel push is a mouse button press. The pre-filled <code>from</code> assumes <code>button3</code>. If your Event Viewer shows something else, press the wheel, use “Copy to clipboard” and paste it here. If this box is empty or invalid, the button is left out of the export.</p>
+ <textarea id="wf" spellcheck="false" placeholder='{"…": …}'>${S.wf[id]||''}</textarea>`;
+ h+='<div class="pal">'+Object.entries(G).map(([g,ks])=>`<div class="grp">${g}${g==='Unused F-keys'?' (nothing else on a Mac uses these)':''}</div><div class="row">${ks.map(k=>`<button class="pk ${g[0]==='U'?'unused':''} ${m&&m.k===k?'cur':''}" data-k="${k}">${pn(k)}</button>`).join('')}</div>`).join('')+'</div>';
+ P.innerHTML=h;
+ P.querySelectorAll('.pk').forEach(e=>e.onclick=()=>setMap(id,e.dataset.k,m?m.m:[]));
+ P.querySelectorAll('[data-m]').forEach(e=>e.onchange=()=>{const x=e.dataset.m,l=new Set(m.m);e.checked?l.add(x):l.delete(x);setMap(id,m.k,[...l])});
+ $('rs').onclick=()=>{delete S.map[id];save();render()};
+ $('dn').onclick=()=>{S.sel=null;render()};
+ const w=$('wf');if(w)w.oninput=()=>{S.wf[id]=w.value;save();exportView()}}
+
+function build(){
+ const ms=[],skipped=[];
+ B.forEach(b=>{const m=S.map[b.id];if(!m||LOCKED.has(b.id))return;
+  let from;
+  if(b.wheel){try{from=JSON.parse(S.wf[b.id]||'')}catch(e){skipped.push(b.id);return}}else from={key_code:b.k};
+  if(!from.modifiers)from.modifiers={optional:['any']};
+  const to={key_code:m.k};if(m.m.length&&!isMod(m.k))to.modifiers=m.m;
+  ms.push({type:'basic',from,to:[to],conditions:[{type:'device_if',identifiers:[{vendor_id:VID,product_id:PID}]}]})});
+ return{json:{title:'Tartarus v2 remap',rules:[{description:'Tartarus v2 remap',manipulators:ms}]},skipped}}
+
+function exportView(){
+ const r=build();$('pre').textContent=JSON.stringify(r.json,null,2);
+ const n=r.json.rules[0].manipulators.length;
+ setMsg(n?`${n} manipulator${n>1?'s':''} ready.`+(r.skipped.length?` <span class="warn">Skipped (missing or invalid from JSON): ${r.skipped.join(', ')}.</span>`:''):'Nothing to export yet.',n?'good':'hint')}
+function setMsg(h,c){const m=$('msg');m.innerHTML=h;m.className=c||'hint'}
+const text=()=>JSON.stringify(build().json,null,2);
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text()],{type:'application/json'}));a.download=FILE;a.click();setMsg('Downloaded '+FILE+'. Move it into the folder below.','good')};
+const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);setMsg(ok,'good')}catch(e){setMsg('Clipboard blocked by the browser. Use the preview below instead.','warn')}};
+$('cp').onclick=()=>copy(text(),'JSON copied.');
+$('op').onclick=()=>copy('open '+DIR,'Copied. Paste it into Terminal to open the folder in Finder, then drag the downloaded file in.');
+if(window.showDirectoryPicker){$('sv').hidden=false;$('sv').onclick=async()=>{
+ try{setMsg('Choose the complex_modifications folder (in Finder’s picker press Cmd+Shift+G and paste the path).','hint');
+  const d=await showDirectoryPicker({mode:'readwrite'});const f=await d.getFileHandle(FILE,{create:true});const w=await f.createWritable();await w.write(text());await w.close();
+  setMsg('Saved '+FILE+' into '+d.name+'.','good')}catch(e){setMsg('Not saved: '+(e.name==='AbortError'?'cancelled.':e.message),'warn')}}}
+
+let modDown=null,used=false;
+document.addEventListener('keydown',e=>{
+ if(!S.sel||LOCKED.has(S.sel)||e.target.tagName==='TEXTAREA'||e.metaKey&&e.key==='r')return;
+ if(e.target.tagName==='INPUT'||e.target.tagName==='BUTTON'){if(e.key==='Enter'||e.key===' ')return}
+ e.preventDefault();if(e.repeat)return;
+ if(MC[e.code]){modDown=e.code;used=false;return}
+ used=true;const k=EC[e.code];
+ if(!k){setMsg('That key isn’t recognised. Pick it from the list.','warn');return}
+ const m=[];if(e.ctrlKey)m.push('left_control');if(e.altKey)m.push('left_option');if(e.shiftKey)m.push('left_shift');if(e.metaKey)m.push('left_command');
+ setMap(S.sel,k,m)});
+document.addEventListener('keyup',e=>{
+ if(!S.sel||LOCKED.has(S.sel)||!MC[e.code])return;
+ if(modDown===e.code&&!used){e.preventDefault();setMap(S.sel,MC[e.code],[])}modDown=null});
+
+drawDia();render();
+</script>
+</body>
+</html>
