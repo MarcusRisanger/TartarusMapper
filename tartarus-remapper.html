@@ -62,8 +62,9 @@ code{font:600 12.5px ui-monospace,"SF Mono",Menlo,monospace;background:#e7ebef;p
 <section>
 <div class="card" id="panel"></div>
 <div class="card" style="margin-top:14px">
-<h2>Export</h2>
+<h2>Open and export</h2>
 <div class="row">
+<button id="im">Open JSON (or drop a file)</button><input type="file" id="fi" accept=".json,application/json" hidden>
 <button id="dl">Download JSON</button>
 <button id="cp">Copy JSON</button>
 <button id="sv" hidden>Save to Karabiner folder</button>
@@ -98,14 +99,14 @@ const G={'Unused F-keys':['f13','f14','f15','f16','f17','f18','f19','f20'],
 'Navigation and editing':['escape','tab','spacebar','return_or_enter','delete_or_backspace','delete_forward','home','end','page_up','page_down','left_arrow','right_arrow','up_arrow','down_arrow'],
 'Letters':'abcdefghijklmnopqrstuvwxyz'.split(''),
 'Digits':'1234567890'.split(''),
-'Symbols':['hyphen','equal_sign','open_bracket','close_bracket','backslash','semicolon','quote','grave_accent_and_tilde','comma','period','slash']};
-const PN={spacebar:'Space',return_or_enter:'Return',delete_or_backspace:'⌫',delete_forward:'⌦',escape:'Esc',left_arrow:'←',right_arrow:'→',up_arrow:'↑',down_arrow:'↓',caps_lock:'Caps',left_shift:'L⇧',right_shift:'R⇧',left_control:'L⌃',right_control:'R⌃',left_option:'L⌥',right_option:'R⌥',left_command:'L⌘',right_command:'R⌘',page_up:'PgUp',page_down:'PgDn',hyphen:'-',equal_sign:'=',open_bracket:'[',close_bracket:']',backslash:'\\',semicolon:';',quote:"'",grave_accent_and_tilde:'`',comma:',',period:'.',slash:'/'};
+'Symbols':['hyphen','equal_sign','open_bracket','close_bracket','backslash','semicolon','quote','grave_accent_and_tilde','comma','period','slash','non_us_pound','non_us_backslash']};
+const PN={spacebar:'Space',return_or_enter:'Return',delete_or_backspace:'⌫',delete_forward:'⌦',escape:'Esc',left_arrow:'←',right_arrow:'→',up_arrow:'↑',down_arrow:'↓',caps_lock:'Caps',left_shift:'L⇧',right_shift:'R⇧',left_control:'L⌃',right_control:'R⌃',left_option:'L⌥',right_option:'R⌥',left_command:'L⌘',right_command:'R⌘',page_up:'PgUp',page_down:'PgDn',hyphen:'-',equal_sign:'=',open_bracket:'[',close_bracket:']',backslash:'\\',semicolon:';',quote:"'",grave_accent_and_tilde:'`',comma:',',period:'.',slash:'/',non_us_pound:'ISO #',non_us_backslash:'ISO <'};
 const MS={left_command:'⌘',left_shift:'⇧',left_option:'⌥',left_control:'⌃'};
 const MODS=['left_control','left_option','left_shift','left_command'];
 const isMod=k=>/^(left|right)_(shift|control|option|command)$/.test(k);
 const pn=k=>PN[k]||(k.length>1?k[0].toUpperCase()+k.slice(1):k.toUpperCase());
 const show=(k,m=[])=>MODS.filter(x=>m.includes(x)).map(x=>MS[x]).join('')+pn(k);
-const EC={Escape:'escape',Tab:'tab',Space:'spacebar',Enter:'return_or_enter',Backspace:'delete_or_backspace',Delete:'delete_forward',Home:'home',End:'end',PageUp:'page_up',PageDown:'page_down',ArrowLeft:'left_arrow',ArrowRight:'right_arrow',ArrowUp:'up_arrow',ArrowDown:'down_arrow',Minus:'hyphen',Equal:'equal_sign',BracketLeft:'open_bracket',BracketRight:'close_bracket',Backslash:'backslash',Semicolon:'semicolon',Quote:'quote',Backquote:'grave_accent_and_tilde',Comma:'comma',Period:'period',Slash:'slash',CapsLock:'caps_lock'};
+const EC={Escape:'escape',Tab:'tab',Space:'spacebar',Enter:'return_or_enter',Backspace:'delete_or_backspace',Delete:'delete_forward',Home:'home',End:'end',PageUp:'page_up',PageDown:'page_down',ArrowLeft:'left_arrow',ArrowRight:'right_arrow',ArrowUp:'up_arrow',ArrowDown:'down_arrow',Minus:'hyphen',Equal:'equal_sign',BracketLeft:'open_bracket',BracketRight:'close_bracket',Backslash:'backslash',Semicolon:'semicolon',Quote:'quote',Backquote:'grave_accent_and_tilde',Comma:'comma',Period:'period',Slash:'slash',CapsLock:'caps_lock',IntlBackslash:'non_us_backslash'};
 for(let i=0;i<26;i++){const c=String.fromCharCode(97+i);EC['Key'+c.toUpperCase()]=c}
 for(let i=0;i<10;i++)EC['Digit'+i]=String(i);
 for(let i=1;i<=20;i++)EC['F'+i]='f'+i;
@@ -196,9 +197,18 @@ $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObject
 const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);setMsg(ok,'good')}catch(e){setMsg('Clipboard blocked by the browser. Use the preview below instead.','warn')}};
 $('cp').onclick=()=>copy(text(),'JSON copied.');
 $('op').onclick=()=>copy('open '+DIR,'Copied. Paste it into Terminal to open the folder in Finder, then drag the downloaded file in.');
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('tartarus',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const hGet=async()=>{try{const d=await idb();return await new Promise(res=>{const q=d.transaction('h').objectStore('h').get('dir');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}catch(e){return null}};
+const hSet=async h=>{try{const d=await idb();d.transaction('h','readwrite').objectStore('h').put(h,'dir')}catch(e){}};
 if(window.showDirectoryPicker){$('sv').hidden=false;$('sv').onclick=async()=>{
- try{setMsg('Choose the complex_modifications folder (in Finder’s picker press Cmd+Shift+G and paste the path).','hint');
-  const d=await showDirectoryPicker({mode:'readwrite'});const f=await d.getFileHandle(FILE,{create:true});const w=await f.createWritable();await w.write(text());await w.close();
+ try{
+  let d=await hGet();
+  try{if(d&&await d.queryPermission({mode:'readwrite'})!=='granted'&&await d.requestPermission({mode:'readwrite'})!=='granted')d=null}catch(e){d=null}
+  if(!d){
+   try{await navigator.clipboard.writeText(DIR)}catch(e){}
+   setMsg('Folder path copied. In the picker press Cmd+Shift+G, paste it, press Return, then choose the folder. You only need to do this once.','hint');
+   d=await showDirectoryPicker({id:'karabiner-rules',mode:'readwrite'});await hSet(d)}
+  const f=await d.getFileHandle(FILE,{create:true});const w=await f.createWritable();await w.write(text());await w.close();
   setMsg('Saved '+FILE+' into '+d.name+'.','good')}catch(e){setMsg('Not saved: '+(e.name==='AbortError'?'cancelled.':e.message),'warn')}}}
 
 let modDown=null,used=false;
@@ -207,14 +217,41 @@ document.addEventListener('keydown',e=>{
  if(e.target.tagName==='INPUT'||e.target.tagName==='BUTTON'){if(e.key==='Enter'||e.key===' ')return}
  e.preventDefault();if(e.repeat)return;
  if(MC[e.code]){modDown=e.code;used=false;return}
- used=true;const k=EC[e.code];
- if(!k){setMsg('That key isn’t recognised. Pick it from the list.','warn');return}
+ used=true;let k=EC[e.code];
+ if(e.code==='Backslash'&&e.key!=='\\'&&e.key!=='|')k='non_us_pound';
+ if(!k){setMsg(`That key isn’t recognised (the browser reports code “${e.code}”, key “${e.key}”). Pick it from the list.`,'warn');return}
  const m=[];if(e.ctrlKey)m.push('left_control');if(e.altKey)m.push('left_option');if(e.shiftKey)m.push('left_shift');if(e.metaKey)m.push('left_command');
  setMap(S.sel,k,m)});
 document.addEventListener('keyup',e=>{
  if(!S.sel||LOCKED.has(S.sel)||!MC[e.code])return;
  if(modDown===e.code&&!used){e.preventDefault();setMap(S.sel,MC[e.code],[])}modDown=null});
 
+function importJSON(text){
+ let j;try{j=JSON.parse(text)}catch(e){setMsg('Not valid JSON: '+e.message,'warn');return}
+ const ms=(j.rules||[]).flatMap(r=>r.manipulators||[]);
+ const GN={shift:'left_shift',control:'left_control',option:'left_option',command:'left_command'};
+ const map={},wf={...S.wf};let skipped=0,used=0;
+ ms.forEach(m=>{
+  const dev=(m.conditions||[]).some(c=>c.type==='device_if'&&(c.identifiers||[]).some(i=>i.vendor_id===VID&&i.product_id===PID));
+  const f=m.from||{},t=(m.to||[])[0];
+  if(!dev||m.type!=='basic'||!t||!t.key_code||m.to.length>1||(f.modifiers&&f.modifiers.mandatory)){skipped++;return}
+  let id;
+  if(f.key_code)id=(B.find(b=>!b.wheel&&b.k===f.key_code)||{}).id;
+  else if(f.pointing_button){id='WP';wf.WP=JSON.stringify({pointing_button:f.pointing_button})}
+  if(!id||LOCKED.has(id)){skipped++;return}
+  const mods=(t.modifiers||[]).map(x=>GN[x]||x).filter(x=>MODS.includes(x));
+  if(byId[id].k===t.key_code&&!mods.length)return;
+  map[id]={k:t.key_code,m:isMod(t.key_code)?[]:mods};used++});
+ S.map=map;S.wf=wf;S.sel=null;save();render();
+ setMsg(`Loaded ${used} mapping${used===1?'':'s'}, replacing what was on screen.`+(skipped?` <span class="warn">${skipped} manipulator${skipped===1?'':'s'} skipped (other device, unsupported shape, or wheel up/down).</span>`:''),used?'good':'hint')}
+const fi=$('fi');
+$('im').onclick=()=>fi.click();
+fi.onchange=async()=>{const f=fi.files[0];if(f)importJSON(await f.text());fi.value=''};
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)importJSON(await f.text())});
+
+// Clicking anywhere except a button or the edit panel deselects. Capture phase, so it runs before handlers re-render the panel.
+document.addEventListener('click',e=>{if(S.sel&&!e.target.closest('.btn,#panel')){S.sel=null;render()}},true);
 drawDia();render();
 </script>
 </body>
